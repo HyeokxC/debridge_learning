@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>deBridge Learning — Bridge Protocol Deep Dive</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#FFFFFF;--bg-s:#F8F9FA;--bg-t:#F1F3F5;
+  --text:#1A1A2E;--text-m:#6B7280;--text-l:#9CA3AF;
+  --accent:#7B3FE4;--accent-l:#EDE5FB;--accent-d:#5B2CB8;
+  --success:#10B981;--warning:#F59E0B;--danger:#EF4444;
+  --border:#E5E7EB;--border-l:#F3F4F6;
+  --node-user:#3B82F6;--node-contract:#7B3FE4;--node-validator:#10B981;--node-offchain:#F59E0B;
+  --font:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'SF Mono','Fira Code','Cascadia Code',monospace;
+  --r:8px;--r-l:12px;--r-xl:16px;
+  --shadow:0 1px 3px rgba(0,0,0,.08);--shadow-l:0 4px 12px rgba(0,0,0,.06);
+  --tr:300ms ease;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);color:var(--text);background:var(--bg);line-height:1.6;-webkit-font-smoothing:antialiased}
+/* NAV */
+.nav{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0 24px}
+.nav-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:8px;height:56px}
+.nav-logo{font-weight:700;font-size:15px;color:var(--accent);letter-spacing:-.3px;margin-right:auto;white-space:nowrap}
+.nav-logo span{color:var(--text)}
+.tab-btn{padding:8px 18px;border:none;background:none;font:inherit;font-size:14px;font-weight:500;color:var(--text-m);cursor:pointer;border-radius:var(--r);transition:var(--tr);position:relative}
+.tab-btn:hover{color:var(--text);background:var(--bg-s)}
+.tab-btn.active{color:var(--accent);background:var(--accent-l)}
+.tab-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* MAIN */
+main{max-width:1200px;margin:0 auto;padding:32px 24px 80px}
+.page{display:none;animation:fadeIn .3s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+/* TYPO */
+h1{font-size:28px;font-weight:700;letter-spacing:-.5px;margin-bottom:8px}
+h2{font-size:22px;font-weight:700;letter-spacing:-.3px;margin:48px 0 16px;padding-bottom:12px;border-bottom:2px solid var(--accent-l)}
+h3{font-size:17px;font-weight:600;margin:32px 0 12px;color:var(--accent-d)}
+.subtitle{font-size:15px;color:var(--text-m);margin-bottom:32px}
+p{margin-bottom:16px;font-size:15px}
+code{font-family:var(--mono);font-size:13px;background:var(--bg-s);padding:2px 6px;border-radius:4px}
+/* CARDS */
+.card{background:var(--bg);border:1px solid var(--border);border-radius:var(--r-l);padding:24px;margin-bottom:20px;box-shadow:var(--shadow);transition:var(--tr)}
+.card:hover{box-shadow:var(--shadow-l)}
+.card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:20px 0}
+.card-accent{border-left:3px solid var(--accent)}
+/* FLOW CONTAINER */
+.flow-section{margin:24px 0}
+.flow-wrap{background:var(--bg-s);border:1px solid var(--border);border-radius:var(--r-l);overflow:hidden}
+.flow-header{padding:16px 20px;font-weight:600;font-size:15px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.flow-header .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;color:#fff}
+.flow-body{padding:20px;display:flex;gap:20px;min-height:260px;align-items:flex-start}
+.flow-svg-wrap{flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
+.flow-svg-wrap svg{width:100%;max-height:300px}
+.flow-desc{width:280px;flex-shrink:0;font-size:14px;line-height:1.7;color:var(--text-m);background:var(--bg);border:1px solid var(--border-l);border-radius:var(--r);padding:16px}
+.flow-desc h4{font-size:14px;font-weight:600;color:var(--text);margin-bottom:8px}
+.flow-desc .step-label{display:inline-block;background:var(--accent);color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;margin-bottom:6px}
+/* CONTROLS */
+.flow-controls{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border-top:1px solid var(--border);background:var(--bg)}
+.ctrl-btn{width:36px;height:36px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:var(--tr);font-size:16px}
+.ctrl-btn:hover{background:var(--accent-l);border-color:var(--accent)}
+.ctrl-btn.play{background:var(--accent);color:#fff;border-color:var(--accent);width:42px;height:42px;border-radius:50%}
+.ctrl-btn.play:hover{background:var(--accent-d)}
+.step-dots{display:flex;gap:6px;margin:0 12px}
+.step-dot{width:10px;height:10px;border-radius:50%;background:var(--border);cursor:pointer;transition:var(--tr)}
+.step-dot.active{background:var(--accent);transform:scale(1.3)}
+.step-dot:hover{background:var(--accent-l)}
+.step-count{font-size:13px;color:var(--text-m);font-variant-numeric:tabular-nums;min-width:36px;text-align:center}
+/* SVG NODES */
+.node-rect{rx:6;ry:6;stroke-width:2;transition:all .3s ease}
+.node-rect.active{filter:drop-shadow(0 0 8px rgba(123,63,228,.3))}
+.node-rect.dim{opacity:.35}
+.node-label{font-family:var(--font);font-size:12px;font-weight:600;fill:var(--text);text-anchor:middle;pointer-events:none}
+.node-label.dim{opacity:.35}
+.edge-line{stroke:var(--border);stroke-width:2;fill:none;transition:opacity .3s}
+.edge-line.active{stroke:var(--accent);stroke-width:2.5}
+.edge-line.dim{opacity:.2}
+.edge-arrow{fill:var(--border);transition:fill .3s,opacity .3s}
+.edge-arrow.active{fill:var(--accent)}
+.edge-arrow.dim{opacity:.2}
+.packet{r:5;fill:var(--accent);opacity:0}
+.packet.moving{opacity:1;transition:opacity .15s}
+/* COMPARISON TABLE */
+.cmp-table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;margin:20px 0;border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.cmp-table th{background:var(--bg-s);padding:12px 16px;text-align:left;font-weight:600;font-size:13px;color:var(--text-m);border-bottom:1px solid var(--border)}
+.cmp-table td{padding:12px 16px;border-bottom:1px solid var(--border-l);vertical-align:top}
+.cmp-table tr:last-child td{border-bottom:none}
+.cmp-table tr:hover td{background:var(--accent-l)}
+.cmp-table .hl{background:var(--accent-l);font-weight:600}
+.tooltip-cell{position:relative;cursor:help}
+.tooltip-cell:hover::after{content:attr(data-tip);position:absolute;left:0;top:100%;background:var(--text);color:#fff;font-size:12px;padding:6px 10px;border-radius:6px;white-space:pre-wrap;max-width:260px;z-index:10;margin-top:4px;line-height:1.5}
+/* SIDE BY SIDE */
+.side-by-side{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}
+.side-by-side .flow-wrap{margin:0}
+/* ACTOR CARDS */
+.actor-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:20px 0}
+.actor-card{text-align:center;padding:20px 16px}
+.actor-icon{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:22px}
+.actor-card h4{font-size:14px;margin-bottom:4px}
+.actor-card .role{font-size:12px;color:var(--text-m)}
+.actor-card .analogy{font-size:12px;color:var(--accent);font-weight:500;margin-top:4px}
+/* ARCH LAYERS */
+.arch-layers{display:flex;flex-direction:column;gap:8px;margin:20px 0}
+.arch-layer{border:1px solid var(--border);border-radius:var(--r);padding:16px 20px;cursor:pointer;transition:var(--tr);position:relative}
+.arch-layer:hover{border-color:var(--accent);box-shadow:var(--shadow)}
+.arch-layer.expanded{border-color:var(--accent);background:var(--accent-l)}
+.arch-layer h4{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.arch-layer .arrow{transition:transform .3s;font-size:12px}
+.arch-layer.expanded .arrow{transform:rotate(90deg)}
+.arch-layer .detail{max-height:0;overflow:hidden;transition:max-height .3s ease;font-size:14px;color:var(--text-m);line-height:1.7}
+.arch-layer.expanded .detail{max-height:500px;margin-top:12px}
+/* RESPONSIVE */
+@media(max-width:768px){
+  .nav-inner{height:48px}
+  .tab-btn{padding:6px 12px;font-size:13px}
+  main{padding:20px 16px 60px}
+  h1{font-size:22px}h2{font-size:18px}
+  .flow-body{flex-direction:column}
+  .flow-desc{width:100%}
+  .side-by-side{grid-template-columns:1fr}
+  .card-grid{grid-template-columns:1fr}
+  .actor-cards{grid-template-columns:repeat(2,1fr)}
+  .cmp-table{font-size:12px}
+  .cmp-table th,.cmp-table td{padding:8px 10px}
+}
+/* CODE BLOCKS */
+.code-block{background:#1e1e2e;color:#cdd6f4;font-family:var(--mono);font-size:13px;line-height:1.7;padding:16px 20px;border-radius:var(--r);overflow-x:auto;margin:12px 0 20px;white-space:pre;tab-size:2}
+.code-block .cm{color:#6c7086}.code-block .kw{color:#cba6f7}.code-block .fn{color:#89b4fa}.code-block .st{color:#a6e3a1}.code-block .nb{color:#fab387}
+.code-inline{font-family:var(--mono);font-size:13px;background:var(--bg-s);padding:2px 6px;border-radius:4px;color:var(--accent-d)}
+.step-card{border:1px solid var(--border);border-radius:var(--r);padding:16px 20px;margin:12px 0;transition:var(--tr)}
+.step-card:hover{border-color:var(--accent);box-shadow:var(--shadow)}
+.step-card h4{font-size:15px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.step-card .num{background:var(--accent);color:#fff;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.component-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin:20px 0}
+.component-card{padding:20px}
+.component-card h4{font-size:15px;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.component-card .tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;color:#fff}
+.component-card p{font-size:13px;color:var(--text-m);margin-bottom:8px}
+.alert{padding:14px 18px;border-radius:var(--r);font-size:14px;margin:16px 0;display:flex;align-items:flex-start;gap:10px}
+.alert-info{background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF}
+.alert-warn{background:#FFFBEB;border:1px solid #FDE68A;color:#92400E}
+.alert-success{background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46}
+@media(max-width:768px){.component-grid{grid-template-columns:1fr}.nav-inner{flex-wrap:wrap;height:auto;padding:8px 0}.tab-btn{padding:4px 10px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}
+  .packet{display:none}
+}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="nav-inner">
+  <div class="nav-logo">de<span>Bridge</span> Learning</div>
+  <button class="tab-btn active" data-tab="phase1" role="tab" aria-selected="true">Phase 1</button>
+  <button class="tab-btn" data-tab="phase2" role="tab" aria-selected="false">Phase 2</button>
+  <button class="tab-btn" data-tab="phase3" role="tab" aria-selected="false">Phase 3</button>
+  <button class="tab-btn" data-tab="concepts" role="tab" aria-selected="false">Concepts</button>
+  <button class="tab-btn" data-tab="codelab" role="tab" aria-selected="false">Code Lab</button>
+  <button class="tab-btn" data-tab="txlab" role="tab" aria-selected="false">TX Lab</button>
+</div></nav>
+
+<main>
+<!-- ==================== PHASE 1 ==================== -->
+<div class="page active" id="phase1">
+<h1>Bridge Fundamentals</h1>
+<p class="subtitle">브릿지가 왜 필요하고, 자산은 어떻게 이동하며, 누가 검증하는가</p>
+
+<div class="card card-accent">
+<h3 style="margin-top:0">왜 브릿지가 필요한가?</h3>
+<p>서로 다른 블록체인은 독립된 원장을 사용하기 때문에, <strong>체인 A의 자산을 체인 B에서 직접 사용할 수 없다.</strong> 브릿지는 이 격리된 체인들 사이에서 자산과 메시지를 안전하게 전달하는 인프라다.</p>
+<p>핵심 질문: <em>"자산은 어떻게 이동하는가?"</em> 그리고 <em>"누가 그 이동의 정당성을 보증하는가?"</em></p>
+</div>
+
+<h2>Transfer Mechanism — 자산 이동 방식</h2>
+
+<!-- Lock & Mint -->
+<div class="flow-section">
+<div class="flow-wrap" id="flow-lockMint">
+<div class="flow-header"><span class="badge" style="background:var(--node-user)">Lock & Mint</span> 원본 잠금 → Wrapped 토큰 발행</div>
+<div class="flow-body">
+  <div class="flow-svg-wrap"></div>
+  <div class="flow-desc"></div>
+</div>
+<div class="flow-controls"></div>
+</div></div>
+
+<!-- Burn & Mint -->
+<div class="flow-section">
+<div class="flow-wrap" id="flow-burnMint">
+<div class="flow-header"><span class="badge" style="background:var(--warning)">Burn & Mint</span> 소각 → 동일 토큰 재발행</div>
+<div class="flow-body">
+  <div class="flow-svg-wrap"></div>
+  <div class="flow-desc"></div>
+</div>
+<div class="flow-controls"></div>
+</div></div>
+
+<!-- Intent-based -->
+<div class="flow-section">
+<div class="flow-wrap" id="flow-intent">
+<div class="flow-header"><span class="badge" style="background:var(--accent)">Intent-based</span> 의도 선언 → Solver 선체결 → 사후 정산 (deBridge DLN)</div>
+<div class="flow-body">
+  <div class="flow-svg-wrap"></div>
+  <div class="flow-desc"></div>
+</div>
+<div class="flow-controls"></div>
+</div></div>
+
+<h2>External Validator Verification — 검증 방식</h2>
+<div class="card">
+<p>외부 밸리데이터 검증은 <strong>소스 체인의 이벤트를 목적지 체인이 직접 확인하지 않고</strong>, 별도의 validator 집합이 관찰 → 서명 → threshold 검증하는 구조다. 핵심은:</p>
+<p>1. <strong>누가</strong> source event의 존재를 보증하는가?<br>2. destination contract는 그 보증을 <strong>어떤 threshold</strong>로 신뢰하는가?</p>
+</div>
+
+<div class="flow-section">
+<div class="flow-wrap" id="flow-evv">
+<div class="flow-header"><span class="badge" style="background:var(--node-validator)">EVV</span> External Validator Verification 흐름</div>
+<div class="flow-body">
+  <div class="flow-svg-wrap"></div>
+  <div class="flow-desc"></div>
+</div>
+<div class="flow-controls"></div>
+</div></div>
+
+<h3>검증 체크리스트</h3>
+<table class="cmp-table">
+<tr><th>항목</th><th>의미</th></tr>
+<tr><td>Validator Set Membership</td><td>서명자가 현재 유효한 validator인지</td></tr>
+<tr><td>Threshold / Quorum</td><td>정족수를 넘는 수의 서명이 모였는지</td></tr>
+<tr><td>Message Hash Consistency</td><td>모든 서명이 동일 payload를 가리키는지</td></tr>
+<tr><td>Replay Protection</td><td>같은 메시지가 두 번 실행되지 않는지</td></tr>
+<tr><td>Finality Policy</td><td>source chain 재구성 전에 서명하지 않았는지</td></tr>
+</table>
+
+<h2>비교 매트릭스</h2>
+<table class="cmp-table">
+<tr><th>프로토콜</th><th>전송 메커니즘</th><th>검증 방식</th><th>핵심 트레이드오프</th></tr>
+<tr><td>Wormhole (WTT)</td><td>Lock & Mint</td><td>Guardian VAA (13/19)</td><td>범용성↑, Guardian 키 탈취 리스크</td></tr>
+<tr><td>Circle CCTP</td><td>Burn & Mint</td><td>Circle Attestation</td><td>TVL 없음, USDC 전용, 중앙화</td></tr>
+<tr><td>Across</td><td>Intent-based</td><td>낙관적 검증</td><td>속도↑, 분쟁 해결 시간 필요</td></tr>
+<tr class="hl"><td><strong>deBridge DLN</strong></td><td><strong>Intent + Message Passing</strong></td><td><strong>외부 밸리데이터 (8/11)</strong></td><td><strong>0-TVL로 허니팟 제거, solver 의존</strong></td></tr>
+</table>
+</div>
+
+<!-- ==================== PHASE 2 ==================== -->
+<div class="page" id="phase2">
+<h1>Protocol Deep Comparison</h1>
+<p class="subtitle">deBridge DLN이 왜 이 조합을 택했는가 — 다른 프로토콜과의 flow 비교</p>
+
+<h2>프로토콜별 Flow 비교</h2>
+<div class="card-grid">
+  <div class="card" style="cursor:pointer" onclick="this.classList.toggle('expanded')">
+    <h3 style="margin-top:0;color:var(--node-user)">Wormhole WTT</h3>
+    <p style="font-size:13px;color:var(--text-m)">Lock & Mint + Guardian VAA</p>
+    <p style="font-size:13px">원본 자산을 잠그고 → Guardian 19명 중 13명이 VAA 서명 → 목적지에서 wrapped 토큰 발행. 가장 전형적인 Lock & Mint 구조.</p>
+  </div>
+  <div class="card" style="cursor:pointer" onclick="this.classList.toggle('expanded')">
+    <h3 style="margin-top:0;color:var(--warning)">Circle CCTP</h3>
+    <p style="font-size:13px;color:var(--text-m)">Burn & Mint + 발행사 Attestation</p>
+    <p style="font-size:13px">소스에서 USDC 소각 → Circle attestation → 목적지에서 native USDC 재발행. TVL 없지만 USDC 전용, 단일 발행사 의존.</p>
+  </div>
+  <div class="card" style="cursor:pointer" onclick="this.classList.toggle('expanded')">
+    <h3 style="margin-top:0;color:var(--danger)">Across</h3>
+    <p style="font-size:13px;color:var(--text-m)">Intent-based + 낙관적 검증</p>
+    <p style="font-size:13px">사용자 의도 → SpokePool escrow → relayer가 자기 자본으로 먼저 지급 → Dataworker가 낙관적으로 정산. <strong>Fast payout system.</strong></p>
+  </div>
+  <div class="card card-accent" style="cursor:pointer" onclick="this.classList.toggle('expanded')">
+    <h3 style="margin-top:0;color:var(--accent)">deBridge DLN</h3>
+    <p style="font-size:13px;color:var(--text-m)">Intent + Message Passing + 외부 밸리데이터</p>
+    <p style="font-size:13px">maker 주문 → solver가 목적지에서 선체결 → DMP validator 서명 → source unlock claim. <strong>Cross-chain order execution system.</strong></p>
+  </div>
+</div>
+
+<h2>Across vs deBridge DLN — Side by Side</h2>
+<p>둘 다 "제3자가 먼저 이행한다"는 점은 같지만, 정산 레이어의 철학이 다르다.</p>
+<div class="side-by-side">
+  <div class="flow-wrap" id="flow-across">
+    <div class="flow-header"><span class="badge" style="background:var(--danger)">Across</span> 낙관적 정산</div>
+    <div class="flow-body"><div class="flow-svg-wrap"></div><div class="flow-desc"></div></div>
+    <div class="flow-controls"></div>
+  </div>
+  <div class="flow-wrap" id="flow-dlnCompare">
+    <div class="flow-header"><span class="badge" style="background:var(--accent)">deBridge DLN</span> Validator 정산</div>
+    <div class="flow-body"><div class="flow-svg-wrap"></div><div class="flow-desc"></div></div>
+    <div class="flow-controls"></div>
+  </div>
+</div>
+
+<h2>핵심 차이 비교</h2>
+<table class="cmp-table">
+<tr><th>항목</th><th>Across</th><th>deBridge DLN</th></tr>
+<tr><td class="tooltip-cell" data-tip="사용자 요청 후 목적지에서 자산을 전달하는 주체와 방식">실행 방식</td><td>Relayer가 자기 자본으로 선지급</td><td>Solver가 자기 유동성으로 주문 체결</td></tr>
+<tr><td class="tooltip-cell" data-tip="소스 체인에서 사용자 자산이 어떻게 처리되는가">소스 자산 처리</td><td>SpokePool에 escrow</td><td>DlnSource에 order collateral lock</td></tr>
+<tr><td class="tooltip-cell" data-tip="제3자의 선이행이 정당했는지 검증하는 방식">정산 검증</td><td>Dataworker bundle + challenge period</td><td>DMP validator 서명 + unlock claim</td></tr>
+<tr><td class="tooltip-cell" data-tip="프로토콜에 공용 유동성 풀이 있는지">유동성 구조</td><td>HubPool 중심 LP 존재</td><td>공용 풀 없음 (0-TVL)</td></tr>
+<tr><td class="tooltip-cell" data-tip="프로토콜의 핵심적인 위험 요소">핵심 리스크</td><td>Challenge/dispute, LP rebalancing</td><td>Validator collusion, solver inventory</td></tr>
+<tr><td class="tooltip-cell" data-tip="프로토콜의 본질을 한 줄로 요약">한 줄 정의</td><td><strong>Fast payout system</strong></td><td><strong>Cross-chain order execution</strong></td></tr>
+</table>
+</div>
+
+<!-- ==================== PHASE 3 ==================== -->
+<div class="page" id="phase3">
+<h1>deBridge Deep Dive</h1>
+<p class="subtitle">DMP와 DLN이 코드와 인프라에서 실제로 어떻게 연결되는가</p>
+
+<h2>아키텍처 개요</h2>
+<div class="arch-layers">
+  <div class="arch-layer" onclick="this.classList.toggle('expanded')">
+    <h4><span class="arrow">▶</span> <span style="color:var(--accent)">DLN</span> — deBridge Liquidity Network (Intent-based)</h4>
+    <div class="detail">
+      <p>0-TVL 아키텍처의 intent-based 주문 실행 네트워크. Maker가 주문을 만들면 Solver가 목적지에서 유동성을 제공해 선체결한다. 유동성 풀 없이 주문별로 solver가 외부 유동성을 투입하므로 honeypot 리스크가 구조적으로 제거된다.</p>
+      <p><strong>핵심 컨트랙트:</strong> <code>DlnSource.sol</code> (주문 생성 & 자금 잠금), <code>DlnDestination.sol</code> (주문 이행 & 자금 해제), <code>DlnBase.sol</code> (공통 데이터 구조)</p>
+    </div>
+  </div>
+  <div class="arch-layer" onclick="this.classList.toggle('expanded')">
+    <h4><span class="arrow">▶</span> <span style="color:var(--node-validator)">DMP</span> — deBridge Messaging Protocol</h4>
+    <div class="detail">
+      <p>크로스체인 메시지 전달 + 외부 밸리데이터 검증 계층. 11명의 validator가 각 체인의 full node를 운영하며 Submission ID에 서명한다. 서명은 Arweave에 저장되고, 누구나(Keeper) 수집하여 claim할 수 있다.</p>
+      <p><strong>핵심 컨트랙트:</strong> <code>DeBridgeGate.sol</code> (게이트웨이), <code>SignatureVerifier.sol</code> (서명 검증), <code>OraclesManager.sol</code> (검증자 관리)</p>
+    </div>
+  </div>
+  <div class="arch-layer" onclick="this.classList.toggle('expanded')">
+    <h4><span class="arrow">▶</span> <span style="color:var(--node-offchain)">Infra</span> — Node & RPC 인프라</h4>
+    <div class="detail">
+      <p>Validator는 <code>debridge-node</code>를 Docker 기반으로 운영하며, 8개 체인(ETH, BSC, Arbitrum, Polygon, Avalanche, Fantom, HECO, Solana)의 full node RPC가 필요하다. 키는 <code>generate-keystore/</code>로 생성하고, 서명은 Arweave 지갑으로 저장한다.</p>
+      <p><strong>현실적 판단:</strong> 개인 스터디 그룹에서 8개 체인 풀노드 운영은 비현실적. Docker 구성 분석 + README 기반 runbook 작성이 적절한 목표.</p>
+    </div>
+  </div>
+</div>
+
+<h2>DLN 전체 Flow — 7단계</h2>
+<div class="flow-section">
+<div class="flow-wrap" id="flow-dlnFull">
+<div class="flow-header"><span class="badge" style="background:var(--accent)">DLN + DMP</span> createOrder → fulfillOrder → claimUnlock 전체 흐름</div>
+<div class="flow-body">
+  <div class="flow-svg-wrap"></div>
+  <div class="flow-desc"></div>
+</div>
+<div class="flow-controls"></div>
+</div></div>
+
+<h2>DMP Claim Flow 상세 (Step 4~7)</h2>
+<div class="flow-section">
+<div class="flow-wrap" id="flow-dmpClaim">
+<div class="flow-header"><span class="badge" style="background:var(--node-validator)">DMP Claim</span> 메시지 생성 → 서명 → 수집 → 검증 → unlock</div>
+<div class="flow-body">
+  <div class="flow-svg-wrap"></div>
+  <div class="flow-desc"></div>
+</div>
+<div class="flow-controls"></div>
+</div></div>
+
+<h2>핵심 등장인물</h2>
+<div class="actor-cards">
+  <div class="card actor-card"><div class="actor-icon" style="background:var(--accent-l);color:var(--node-user)">👤</div><h4>Maker</h4><div class="role">주문 생성자 (사용자)</div><div class="analogy">택배 보내는 사람</div></div>
+  <div class="card actor-card"><div class="actor-icon" style="background:#FEF3C7;color:var(--node-offchain)">⚡</div><h4>Solver</h4><div class="role">주문 체결자 (대리인)</div><div class="analogy">대리 배달원</div></div>
+  <div class="card actor-card"><div class="actor-icon" style="background:#D1FAE5;color:var(--node-validator)">🔐</div><h4>Validator</h4><div class="role">서명 검증자 (11명)</div><div class="analogy">공증인</div></div>
+  <div class="card actor-card"><div class="actor-icon" style="background:var(--bg-s);color:var(--text-m)">📋</div><h4>Keeper</h4><div class="role">서명 수집 & claim 제출</div><div class="analogy">서류 수집가</div></div>
+  <div class="card actor-card"><div class="actor-icon" style="background:var(--accent-l);color:var(--accent)">🏦</div><h4>DeBridgeGate</h4><div class="role">메시지 게이트웨이 컨트랙트</div><div class="analogy">은행 금고</div></div>
+</div>
+
+<h2>스터디 범위</h2>
+<div class="card-grid">
+<div class="card" style="border-left:3px solid var(--success)">
+  <h3 style="margin-top:0;color:var(--success)">할 수 있는 것 (IN)</h3>
+  <ul style="font-size:14px;padding-left:20px;color:var(--text-m)">
+    <li>로컬 Hardhat 에뮬레이션</li>
+    <li>메인넷 트랜잭션 관찰/분석</li>
+    <li>desdk / validator-signatures-sdk 활용</li>
+    <li>cross-chain dApp 예제 실행</li>
+    <li>dln-taker 코드 읽기 분석</li>
+    <li>EVM 컨트랙트 2개 체인 (Sepolia)</li>
+  </ul>
+</div>
+<div class="card" style="border-left:3px solid var(--danger)">
+  <h3 style="margin-top:0;color:var(--danger)">할 수 없는 것 (OUT)</h3>
+  <ul style="font-size:14px;padding-left:20px;color:var(--text-m)">
+    <li>메인넷 검증자 등록 (거버넌스 필요)</li>
+    <li>DBR 스테이킹</li>
+    <li>실제 Keeper/Solver 운영</li>
+    <li>8개 체인 풀노드 운영</li>
+    <li>프로덕션 브릿지 구축</li>
+  </ul>
+</div>
+</div>
+</div>
+
+<!-- ==================== CONCEPTS ==================== -->
+<div class="page" id="concepts">
+<h1>핵심 개념 심화</h1>
+<p class="subtitle">DLN, DMP, Solver 및 deBridge의 모든 구성요소를 깊이 이해한다</p>
+
+<h2>DLN — deBridge Liquidity Network</h2>
+<div class="card card-accent">
+<h3 style="margin-top:0">DLN이란?</h3>
+<p>DLN(deBridge Liquidity Network)은 <strong>0-TVL(Zero Total Value Locked) 아키텍처</strong>의 intent-based 주문 실행 네트워크다. 기존 브릿지와 달리 공용 유동성 풀을 미리 쌓아두지 않고, 주문별로 Solver가 외부 유동성을 가져와 체결한다.</p>
+</div>
+
+<h3>왜 0-TVL인가?</h3>
+<p>기존 LP(Liquidity Pool) 기반 브릿지는 공용 풀에 수억 달러가 잠겨 있어 해커의 표적(honeypot)이 된다. DLN은 이 문제를 구조적으로 제거한다:</p>
+<div class="card-grid">
+<div class="card">
+<h4 style="margin-top:0;color:var(--danger)">기존 LP 브릿지</h4>
+<p style="font-size:13px">풀에 TVL 집중 → 해킹 시 대규모 손실<br>슬리피지 발생 (풀 깊이 의존)<br>예: Ronin $625M, Wormhole $320M 해킹</p>
+</div>
+<div class="card" style="border-left:3px solid var(--success)">
+<h4 style="margin-top:0;color:var(--success)">DLN (0-TVL)</h4>
+<p style="font-size:13px">공용 풀 없음 → honeypot 제거<br>Solver가 주문별 유동성 투입<br>슬리피지 0 (exact fill)<br>Native-to-Native 전송 (wrapped 토큰 없음)</p>
+</div>
+</div>
+
+<h3>Maker-Solver 주문 매칭</h3>
+<p>DLN의 핵심은 <strong>maker-solver 구조</strong>다. 전통 금융의 주문장(orderbook)과 유사하지만, 크로스체인으로 동작한다:</p>
+<div class="step-card"><h4><span class="num">1</span>Maker가 주문 생성</h4><p style="font-size:14px;color:var(--text-m)">"ETH 체인의 100 USDC를 Arbitrum의 100 USDC로 바꿔줘" — <code class="code-inline">DlnSource.createOrder()</code> 호출. 자금이 DlnSource 컨트랙트에 잠긴다.</p></div>
+<div class="step-card"><h4><span class="num">2</span>Solver가 주문 감지</h4><p style="font-size:14px;color:var(--text-m)">WebSocket을 통해 <code class="code-inline">CreatedOrder</code> 이벤트를 실시간 수신. 수익성(최소 4bps = 0.04%)을 계산한다.</p></div>
+<div class="step-card"><h4><span class="num">3</span>Solver가 체결</h4><p style="font-size:14px;color:var(--text-m)">Solver가 자기 유동성으로 Arbitrum에서 Maker에게 100 USDC를 전달 — <code class="code-inline">DlnDestination.fulfillOrder()</code></p></div>
+<div class="step-card"><h4><span class="num">4</span>Solver가 회수</h4><p style="font-size:14px;color:var(--text-m)">DMP validator 서명 → claim → DlnSource에서 잠긴 100 USDC가 Solver에게 해제. 이게 Solver의 수익.</p></div>
+
+<h3>핵심 컨트랙트</h3>
+<table class="cmp-table">
+<tr><th>컨트랙트</th><th>역할</th><th>핵심 함수</th></tr>
+<tr><td><code>DlnSource.sol</code></td><td>소스 체인 — 주문 생성 & 자금 잠금</td><td><code>createOrder()</code>, <code>claimUnlock()</code></td></tr>
+<tr><td><code>DlnDestination.sol</code></td><td>목적지 체인 — 주문 이행 & 크로스체인 메시지</td><td><code>fulfillOrder()</code></td></tr>
+<tr><td><code>DlnBase.sol</code></td><td>공통 데이터 구조 (Order struct, OrderId)</td><td>—</td></tr>
+</table>
+
+<h2>DMP — deBridge Messaging Protocol</h2>
+<div class="card card-accent">
+<h3 style="margin-top:0">DMP란?</h3>
+<p>DMP(deBridge Messaging Protocol)는 <strong>크로스체인 메시지 전달 + 외부 밸리데이터 검증 계층</strong>이다. DLN이 "주문 실행"을 담당한다면, DMP는 "그 실행 결과를 소스 체인에 증명"하는 역할을 한다. DLN은 DMP 위에 구축되어 있다.</p>
+</div>
+
+<h3>Submission ID</h3>
+<p>모든 크로스체인 메시지에는 고유한 <strong>Submission ID</strong>가 부여된다:</p>
+<div class="code-block"><span class="cm">// Submission ID 생성 공식</span>
+submissionId = <span class="fn">keccak256</span>(<span class="fn">abi.encodePacked</span>(
+  srcChainId,    <span class="cm">// 소스 체인 ID</span>
+  srcTxHash,     <span class="cm">// 소스 트랜잭션 해시</span>
+  logIndex,      <span class="cm">// 이벤트 로그 인덱스</span>
+  nonce          <span class="cm">// 재사용 방지 넌스</span>
+))</div>
+<p>이 ID는 택배 송장번호와 같다. 한 번 생성되면 변경 불가능하고, 이 ID로 메시지의 전체 생명주기를 추적한다.</p>
+
+<h3>DMP 메시지 흐름</h3>
+<div class="step-card"><h4><span class="num">1</span>메시지 생성</h4><p style="font-size:14px;color:var(--text-m)"><code class="code-inline">DeBridgeGate.send()</code>가 크로스체인 메시지를 생성하고 Submission ID를 발급한다.</p></div>
+<div class="step-card"><h4><span class="num">2</span>Validator 관찰</h4><p style="font-size:14px;color:var(--text-m)">11명의 validator가 각자 debridge-node를 통해 소스 체인 이벤트를 독립적으로 관찰한다.</p></div>
+<div class="step-card"><h4><span class="num">3</span>Finality 대기 & 서명</h4><p style="font-size:14px;color:var(--text-m)">체인별 finality를 기다린 후 Submission ID에 서명. 서명은 Arweave(영구 저장소)에 publish된다.</p></div>
+<div class="step-card"><h4><span class="num">4</span>Claim</h4><p style="font-size:14px;color:var(--text-m)">Keeper(누구나)가 Arweave에서 서명 8개 이상 수집 → <code class="code-inline">DeBridgeGate.claim()</code> 호출. SignatureVerifier가 8/11 threshold를 검증하고, 통과 시 메시지를 실행한다.</p></div>
+
+<h3>핵심 컨트랙트</h3>
+<table class="cmp-table">
+<tr><th>컨트랙트</th><th>역할</th><th>핵심 함수</th></tr>
+<tr><td><code>DeBridgeGate.sol</code></td><td>크로스체인 메시지 게이트웨이</td><td><code>send()</code>, <code>claim()</code></td></tr>
+<tr><td><code>SignatureVerifier.sol</code></td><td>validator 서명 threshold 검증</td><td><code>isValidSignature()</code></td></tr>
+<tr><td><code>OraclesManager.sol</code></td><td>validator set 관리 (추가/제거)</td><td><code>isValidOracle()</code></td></tr>
+<tr><td><code>CallProxy.sol</code></td><td>목적지 체인 외부 호출 실행</td><td><code>callERC20()</code></td></tr>
+</table>
+
+<h2>Solver 상세</h2>
+<div class="card card-accent">
+<h3 style="margin-top:0">Solver란?</h3>
+<p>Solver는 DLN에서 <strong>주문을 체결하는 대리인</strong>이다. 카카오택시의 기사처럼, "새 콜"(주문)을 받아 자기 자본으로 먼저 실행하고, 나중에 보상을 회수한다. deBridge의 공식 참조 구현은 <code>dln-taker</code> (TypeScript, archived)이다.</p>
+</div>
+
+<h3>Order Processing Pipeline</h3>
+<div class="code-block"><span class="cm">// Solver의 주문 처리 흐름 (dln-taker 기준)</span>
+
+<span class="nb">1. Order Reception</span>     ← WebSocket feed로 새 주문 실시간 수신
+   ↓                        (Bearer token 필요)
+<span class="nb">2. Multi-level Filter</span>   ← 글로벌 필터 → 소스체인 필터 → 목적지체인 필터
+   ↓                        (지원 체인, 지원 토큰, 최소 금액 등)
+<span class="nb">3. Profitability Check</span>  ← CoinGecko API로 토큰 가격 조회
+   ↓                        minProfitabilityBps: <span class="st">4</span> (= 0.04%)
+<span class="nb">4. Fulfill</span>              ← fulfillOrder() 트랜잭션 서명 & 브로드캐스트
+   ↓
+<span class="nb">5. Batch Unlock</span>         ← 10건 모아서 한번에 claimUnlock
+                            (가스비 절약)</div>
+
+<h3>Solver가 필요한 것</h3>
+<table class="cmp-table">
+<tr><th>항목</th><th>설명</th><th>예시</th></tr>
+<tr><td>WebSocket API Key</td><td>주문 feed 접근</td><td><code>WS_API_KEY</code></td></tr>
+<tr><td>체인별 RPC</td><td>각 체인에 트랜잭션 전송</td><td>Ethereum, Arbitrum, Polygon 등 9개</td></tr>
+<tr><td>Private Key 3종</td><td>체인별 서로 다른 역할</td><td>takerPK, unlockAuthorityPK, beneficiary</td></tr>
+<tr><td>가격 API</td><td>수익성 판단</td><td>CoinGecko, 1Inch</td></tr>
+<tr><td>토큰 버킷</td><td>체결할 토큰 목록</td><td>USDC, ETH/wETH</td></tr>
+</table>
+
+<h3>Private Key 3종의 역할</h3>
+<div class="component-grid">
+<div class="card component-card">
+<h4><span class="tag" style="background:var(--accent)">takerPrivateKey</span></h4>
+<p>fulfillOrder() 트랜잭션을 서명한다. 목적지 체인에서 Maker에게 자산을 전달할 때 사용.</p>
+</div>
+<div class="card component-card">
+<h4><span class="tag" style="background:var(--node-validator)">unlockAuthorityPK</span></h4>
+<p>소스 체인에서 order unlock을 인가한다. claimUnlock 시 필요.</p>
+</div>
+<div class="card component-card">
+<h4><span class="tag" style="background:var(--node-offchain)">beneficiary</span></h4>
+<p>unlock된 자금을 받는 주소. 소스 체인에서 회수된 자산이 여기로 간다.</p>
+</div>
+</div>
+
+<h2>전체 구성요소 사전</h2>
+<div class="component-grid">
+<div class="card component-card">
+<h4>👤 Maker <span class="tag" style="background:var(--node-user)">사용자</span></h4>
+<p>주문을 생성하는 사용자. "100 USDC를 ETH→Arbitrum으로 보내줘"라고 요청한다. createOrder()를 호출하고, 목적지에서 자산을 수령하면 끝.</p>
+</div>
+<div class="card component-card">
+<h4>⚡ Solver <span class="tag" style="background:var(--node-offchain)">체결자</span></h4>
+<p>주문을 체결하는 대리인. 자기 자본으로 목적지에서 Maker에게 먼저 전달하고, 나중에 소스 체인에서 잠긴 자금을 회수한다. 수익은 spread.</p>
+</div>
+<div class="card component-card">
+<h4>🔐 Validator <span class="tag" style="background:var(--node-validator)">검증자</span></h4>
+<p>11명의 거버넌스 선출 검증자. debridge-node를 운영하며 각 체인 full node에서 이벤트를 감지 → Submission ID에 서명 → Arweave에 publish. DBR 스테이킹 필요.</p>
+</div>
+<div class="card component-card">
+<h4>📋 Keeper <span class="tag" style="background:var(--text-m)">수집자</span></h4>
+<p>Arweave에서 validator 서명을 수집하여 DeBridgeGate.claim()을 호출하는 주체. <strong>누구나 될 수 있다</strong> (permissionless). Solver 본인이 직접 할 수도 있다.</p>
+</div>
+<div class="card component-card">
+<h4>🏦 DeBridgeGate <span class="tag" style="background:var(--node-contract)">컨트랙트</span></h4>
+<p>크로스체인 메시지의 관문. send()로 메시지를 생성하고 Submission ID를 발급하며, claim()으로 서명을 검증하고 메시지를 실행한다.</p>
+</div>
+<div class="card component-card">
+<h4>🔍 SignatureVerifier <span class="tag" style="background:var(--node-contract)">컨트랙트</span></h4>
+<p>validator 서명의 유효성을 검증한다. 서명자가 현재 유효한 validator인지, 8/11 threshold를 충족하는지, replay가 아닌지 확인한다.</p>
+</div>
+<div class="card component-card">
+<h4>👥 OraclesManager <span class="tag" style="background:var(--node-contract)">컨트랙트</span></h4>
+<p>validator set을 관리한다. validator 추가/제거, threshold 변경 등. 거버넌스를 통해서만 변경 가능.</p>
+</div>
+<div class="card component-card">
+<h4>📞 CallProxy <span class="tag" style="background:var(--node-contract)">컨트랙트</span></h4>
+<p>목적지 체인에서 외부 호출을 실행한다. claim이 완료된 후 실제 토큰 전송이나 컨트랙트 호출을 수행하는 실행자.</p>
+</div>
+<div class="card component-card">
+<h4>💾 Arweave <span class="tag" style="background:var(--success)">저장소</span></h4>
+<p>탈중앙 영구 저장소. validator들의 서명이 여기에 publish된다. 삭제 불가능하고 누구나 조회 가능. "구글 드라이브의 블록체인 버전."</p>
+</div>
+</div>
+</div>
+
+<!-- ==================== CODE LAB ==================== -->
+<div class="page" id="codelab">
+<h1>Code Lab — 코드 실습 가이드</h1>
+<p class="subtitle">GitHub의 실제 코드를 분석하며 deBridge를 체험한다</p>
+
+<h2>1. 환경 설정</h2>
+<div class="alert alert-info">사전 필요: <strong>Node.js</strong> (v18+), <strong>npm</strong>, <strong>Git</strong>. Hardhat은 npm으로 자동 설치된다.</div>
+
+<div class="code-block"><span class="cm"># 1. 예제 코드 다운로드</span>
+<span class="kw">git clone</span> https://github.com/debridge-finance/debridge-cross-chain-dapp-example
+<span class="kw">cd</span> debridge-cross-chain-dapp-example
+
+<span class="cm"># 2. 의존성 설치</span>
+<span class="kw">npm install</span></div>
+
+<h2>2. 로컬 크로스체인 dApp 실습</h2>
+<p>내 컴퓨터에 가짜 블록체인 2개를 띄우고, 한쪽에서 보낸 메시지가 반대쪽에서 실행되는 걸 직접 본다.</p>
+
+<div class="alert alert-warn">3개 터미널이 필요하다. 각각 다른 터미널에서 실행할 것.</div>
+
+<h3>터미널 1: Hardhat 노드 실행</h3>
+<div class="code-block"><span class="cm"># 내 컴퓨터에서 미니 이더리움을 실행한다</span>
+<span class="kw">npx</span> hardhat node</div>
+<p>실행하면 10,000 ETH를 가진 테스트 계정 20개가 자동 생성된다.</p>
+
+<h3>터미널 2: deBridge 에뮬레이터</h3>
+<div class="code-block"><span class="cm"># 가짜 validator 역할을 하는 에뮬레이터</span>
+<span class="cm"># 메시지를 자동으로 relay해준다</span>
+<span class="kw">npx</span> hardhat debridge-run-emulator --network localhost</div>
+<p>이 에뮬레이터가 DeBridgeGate + Validator + Keeper 역할을 한번에 수행한다.</p>
+
+<h3>터미널 3: 컨트랙트 배포 & 실행</h3>
+<div class="code-block"><span class="cm"># Step 1: 카운터 컨트랙트 배포 (목적지 체인 역할)</span>
+<span class="kw">npx</span> hardhat deploy-counter --network localhost
+
+<span class="cm"># Step 2: 인크리멘터 컨트랙트 배포 (소스 체인 역할)</span>
+<span class="kw">npx</span> hardhat deploy-incrementor --network localhost
+
+<span class="cm"># Step 3: 서로의 주소를 설정 (크로스체인 연결)</span>
+<span class="kw">npx</span> hardhat configure-incrementor --network localhost
+<span class="kw">npx</span> hardhat configure-counter --network localhost
+
+<span class="cm"># Step 4: 크로스체인 메시지 전송!</span>
+<span class="kw">npx</span> hardhat send-increment --network localhost
+
+<span class="cm"># Step 5: 결과 확인</span>
+<span class="kw">npx</span> hardhat read-increment --network localhost</div>
+
+<h3>이 실험이 보여주는 것</h3>
+<div class="card card-accent">
+<p style="margin:0"><code>CrossChainIncrementor</code>(소스)가 DeBridgeGate에 메시지를 보내면 → 에뮬레이터가 validator 역할을 수행 → <code>CrossChainCounter</code>(목적지)의 값이 증가한다. 이것이 DMP 메시지 전달의 최소 재현이다.</p>
+</div>
+
+<h2>3. 핵심 컨트랙트 코드 워크스루</h2>
+
+<h3>DlnSource.createOrder() — 주문 생성</h3>
+<div class="code-block"><span class="cm">// DlnSource.sol 핵심 로직 (간략화)</span>
+
+<span class="kw">function</span> <span class="fn">createOrder</span>(
+  OrderCreation <span class="kw">calldata</span> _order  <span class="cm">// 주문 정보</span>
+) <span class="kw">external payable returns</span> (<span class="kw">bytes32</span> orderId) {
+  <span class="cm">// 1. 주문 ID 생성</span>
+  orderId = <span class="fn">getOrderId</span>(_order, nonce++);
+
+  <span class="cm">// 2. 입력 자산을 이 컨트랙트에 잠금</span>
+  <span class="fn">_pullTokens</span>(_order.giveTokenAddress, _order.giveAmount);
+
+  <span class="cm">// 3. 주문 상태 저장</span>
+  giveOrders[orderId] = GiveOrderState.Created;
+
+  <span class="cm">// 4. 이벤트 발생 → Solver가 감지</span>
+  <span class="kw">emit</span> <span class="fn">CreatedOrder</span>(_order, orderId, ...);
+}</div>
+
+<h3>DlnDestination.fulfillOrder() — Solver 체결</h3>
+<div class="code-block"><span class="cm">// DlnDestination.sol 핵심 로직 (간략화)</span>
+
+<span class="kw">function</span> <span class="fn">fulfillOrder</span>(
+  Order <span class="kw">memory</span> _order,
+  <span class="kw">uint256</span> _fulFillAmount,
+  <span class="kw">bytes32</span> _orderId,
+  <span class="kw">address</span> _unlockAuthority  <span class="cm">// 나중에 소스에서 unlock할 권한</span>
+) <span class="kw">external payable</span> {
+  <span class="cm">// 1. 주문이 아직 미체결인지 확인</span>
+  <span class="kw">require</span>(takeOrders[_orderId].status == OrderStatus.NotSet);
+
+  <span class="cm">// 2. Solver가 Maker에게 목적지 자산 전달</span>
+  <span class="fn">_transferTokens</span>(_order.takeTokenAddress, _order.receiver, _fulFillAmount);
+
+  <span class="cm">// 3. 체결 상태 기록</span>
+  takeOrders[_orderId] = TakeOrderState.Fulfilled;
+
+  <span class="cm">// 4. 이벤트 → DMP 메시지로 소스에 전달됨</span>
+  <span class="kw">emit</span> <span class="fn">FulfilledOrder</span>(_order, _orderId, msg.sender);
+}</div>
+
+<h3>DeBridgeGate.claim() — 서명 검증 & 실행</h3>
+<div class="code-block"><span class="cm">// DeBridgeGate.sol 핵심 로직 (간략화)</span>
+
+<span class="kw">function</span> <span class="fn">claim</span>(
+  <span class="kw">bytes32</span> _debridgeId,
+  <span class="kw">uint256</span> _amount,
+  <span class="kw">uint256</span> _chainIdFrom,
+  <span class="kw">address</span> _receiver,
+  <span class="kw">uint256</span> _nonce,
+  <span class="kw">bytes</span> <span class="kw">calldata</span> _signatures  <span class="cm">// validator 서명들</span>
+) <span class="kw">external</span> {
+  <span class="cm">// 1. Submission ID 재구성</span>
+  <span class="kw">bytes32</span> submissionId = <span class="fn">getSubmissionId</span>(...);
+
+  <span class="cm">// 2. 이미 실행된 메시지인지 확인 (replay 방지)</span>
+  <span class="kw">require</span>(!isSubmissionUsed[submissionId]);
+
+  <span class="cm">// 3. SignatureVerifier로 서명 검증 (8/11 threshold)</span>
+  <span class="fn">signatureVerifier.submit</span>(submissionId, _signatures);
+
+  <span class="cm">// 4. 메시지 실행 (unlock, mint, 등)</span>
+  isSubmissionUsed[submissionId] = <span class="kw">true</span>;
+  <span class="fn">_execute</span>(_receiver, _amount, ...);
+}</div>
+
+<h2>4. SDK 실습</h2>
+
+<h3>desdk — 메시지 추적</h3>
+<div class="code-block"><span class="kw">import</span> { evm } <span class="kw">from</span> <span class="st">'@debridge-finance/desdk'</span>;
+
+<span class="cm">// 1. 메인넷 기존 트랜잭션에서 Submission 찾기</span>
+<span class="kw">const</span> submissions = <span class="kw">await</span> evm.Submission.<span class="fn">findAll</span>(
+  <span class="st">'0x...'</span>,  <span class="cm">// 트랜잭션 해시</span>
+  <span class="nb">1</span>          <span class="cm">// chainId (Ethereum)</span>
+);
+
+<span class="cm">// 2. 각 submission의 상태 확인</span>
+<span class="kw">for</span> (<span class="kw">const</span> sub <span class="kw">of</span> submissions) {
+  console.<span class="fn">log</span>(<span class="st">'Submission ID:'</span>, sub.submissionId);
+  console.<span class="fn">log</span>(<span class="st">'Signed?'</span>, <span class="kw">await</span> sub.<span class="fn">isSigned</span>());    <span class="cm">// 서명 완료?</span>
+  console.<span class="fn">log</span>(<span class="st">'Executed?'</span>, <span class="kw">await</span> sub.<span class="fn">isExecuted</span>()); <span class="cm">// 실행 완료?</span>
+}</div>
+
+<h3>validator-signatures-sdk — Arweave 서명 조회</h3>
+<div class="code-block"><span class="kw">import</span> { getSubmissionConfirmations } <span class="kw">from</span>
+  <span class="st">'@debridge-finance/debridge-validator-signatures-sdk'</span>;
+
+<span class="cm">// Submission ID로 서명 목록 조회</span>
+<span class="kw">const</span> confirmations = <span class="kw">await</span> <span class="fn">getSubmissionConfirmations</span>(
+  submissionId
+);
+
+confirmations.<span class="fn">forEach</span>(c => {
+  console.<span class="fn">log</span>(<span class="st">'Validator:'</span>, c.validator);
+  console.<span class="fn">log</span>(<span class="st">'Arweave TX:'</span>, c.arweaveTxId);
+  console.<span class="fn">log</span>(<span class="st">'Signature:'</span>, c.signature);
+});</div>
+
+<h2>5. dln-taker 분석 (Solver 참조 구현)</h2>
+<div class="alert alert-warn">dln-taker는 2024-08-30에 archived되었지만, 코드는 여전히 읽을 수 있고 학습용으로 최적이다.</div>
+
+<h3>핵심 파일 구조</h3>
+<table class="cmp-table">
+<tr><th>파일</th><th>역할</th><th>핵심 포인트</th></tr>
+<tr><td><code>executor.ts</code></td><td>메인 실행 엔진</td><td>전체 루프를 관리하는 진입점</td></tr>
+<tr><td><code>processor.ts</code></td><td>주문 처리 파이프라인</td><td>필터링 → 수익성 → 체결 순서</td></tr>
+<tr><td><code>orderFeeds/</code></td><td>WebSocket 주문 피드</td><td>WsNextOrder 클래스로 실시간 수신</td></tr>
+<tr><td><code>sample.config.ts</code></td><td>설정 예시</td><td>9개 체인, 토큰 버킷, 수익률 설정</td></tr>
+<tr><td><code>filters/</code></td><td>주문 필터링</td><td>글로벌/소스/목적지 3단계 필터</td></tr>
+</table>
+
+<h3>sample.config.ts 핵심 파라미터</h3>
+<div class="code-block"><span class="cm">// dln-taker/sample.config.ts 주요 설정</span>
+{
+  orderFeed: <span class="fn">WsNextOrder</span>,           <span class="cm">// WebSocket 주문 피드</span>
+  chains: [<span class="st">Solana, Arbitrum, BSC, Ethereum, Polygon, ...</span>],
+
+  tokenBuckets: [
+    { token: <span class="st">"USDC"</span>, chains: [...] }, <span class="cm">// 체결할 토큰</span>
+    { token: <span class="st">"ETH"</span>,  chains: [...] },
+  ],
+
+  minProfitabilityBps: <span class="nb">4</span>,           <span class="cm">// 최소 수익률 0.04%</span>
+  batchUnlockSize: <span class="nb">10</span>,              <span class="cm">// 10건 모아서 배치 unlock</span>
+
+  pricing: <span class="fn">CoinGecko</span>,               <span class="cm">// 토큰 가격 소스</span>
+  dex: [<span class="fn">Jupiter</span>, <span class="fn">OneInch</span>],         <span class="cm">// 스왑 라우팅</span>
+}</div>
+</div>
+
+<!-- ==================== TX LAB ==================== -->
+<div class="page" id="txlab">
+<h1>TX Lab — 트랜잭션 실습</h1>
+<p class="subtitle">실제 테스트넷에서 bridge를 체험하고, 메인넷 거래를 관찰한다</p>
+
+<h2>1. 테스트넷 설정</h2>
+
+<h3>MetaMask 네트워크 추가</h3>
+<div class="card-grid">
+<div class="card">
+<h4 style="margin-top:0">Sepolia (Ethereum Testnet)</h4>
+<table class="cmp-table" style="margin:8px 0">
+<tr><td>Network Name</td><td>Sepolia</td></tr>
+<tr><td>RPC URL</td><td><code>https://rpc.sepolia.org</code></td></tr>
+<tr><td>Chain ID</td><td><code>11155111</code></td></tr>
+<tr><td>Symbol</td><td>ETH</td></tr>
+</table>
+</div>
+<div class="card">
+<h4 style="margin-top:0">Arbitrum Sepolia</h4>
+<table class="cmp-table" style="margin:8px 0">
+<tr><td>Network Name</td><td>Arbitrum Sepolia</td></tr>
+<tr><td>RPC URL</td><td><code>https://sepolia-rollup.arbitrum.io/rpc</code></td></tr>
+<tr><td>Chain ID</td><td><code>421614</code></td></tr>
+<tr><td>Symbol</td><td>ETH</td></tr>
+</table>
+</div>
+</div>
+
+<h3>테스트넷 토큰 받기 (Faucet)</h3>
+<div class="step-card"><h4><span class="num">1</span>Sepolia ETH</h4><p style="font-size:14px;color:var(--text-m)">Google Cloud Faucet: <code>cloud.google.com/application/web3/faucet/ethereum/sepolia</code> 또는 Alchemy Faucet에서 무료 ETH를 받는다.</p></div>
+<div class="step-card"><h4><span class="num">2</span>Arbitrum Sepolia ETH</h4><p style="font-size:14px;color:var(--text-m)">Arbitrum 공식 bridge를 통해 Sepolia ETH를 Arbitrum Sepolia로 전송하거나, Arbitrum faucet을 사용한다.</p></div>
+
+<div class="alert alert-info">deBridge 테스트넷이 현재 활성인지는 <strong>Discord(discord.gg/debridge)</strong>에서 확인 필요. 테스트넷 비활성 시 메인넷 관찰 실습(섹션 4)으로 대체.</div>
+
+<h2>2. DLN API로 주문 생성</h2>
+
+<h3>api-integrator-example 활용</h3>
+<div class="code-block"><span class="cm"># 최신 repo clone (2026-03-26 업데이트)</span>
+<span class="kw">git clone</span> https://github.com/debridge-finance/api-integrator-example
+<span class="kw">cd</span> api-integrator-example
+<span class="kw">npm install</span></div>
+
+<h3>DLN API 주문 생성 요청</h3>
+<div class="code-block"><span class="cm">// DLN API를 통한 크로스체인 주문 생성</span>
+
+<span class="kw">const</span> response = <span class="kw">await</span> <span class="fn">fetch</span>(<span class="st">'https://api.dln.trade/v1.0/dln/order/create-tx'</span>, {
+  method: <span class="st">'POST'</span>,
+  headers: { <span class="st">'Content-Type'</span>: <span class="st">'application/json'</span> },
+  body: JSON.<span class="fn">stringify</span>({
+    srcChainId: <span class="nb">1</span>,                    <span class="cm">// Ethereum</span>
+    srcChainTokenIn: <span class="st">'0xA0b8...'</span>,     <span class="cm">// USDC 주소</span>
+    srcChainTokenInAmount: <span class="st">'100000000'</span>, <span class="cm">// 100 USDC (6 decimals)</span>
+    dstChainId: <span class="nb">42161</span>,                <span class="cm">// Arbitrum</span>
+    dstChainTokenOut: <span class="st">'0xaf88...'</span>,    <span class="cm">// Arbitrum USDC 주소</span>
+    dstChainTokenOutRecipient: <span class="st">'0x내주소...'</span>,
+  })
+});
+
+<span class="kw">const</span> data = <span class="kw">await</span> response.<span class="fn">json</span>();
+<span class="cm">// data.tx → 서명할 트랜잭션 데이터</span>
+<span class="cm">// data.orderId → 생성된 주문 ID</span>
+<span class="cm">// data.estimation → 예상 수령량, 수수료</span></div>
+
+<h3>응답 구조</h3>
+<table class="cmp-table">
+<tr><th>필드</th><th>설명</th></tr>
+<tr><td><code>tx.to</code></td><td>DlnSource 컨트랙트 주소</td></tr>
+<tr><td><code>tx.data</code></td><td>createOrder() calldata (ABI 인코딩)</td></tr>
+<tr><td><code>tx.value</code></td><td>ETH가 입력 토큰인 경우 전송할 양</td></tr>
+<tr><td><code>orderId</code></td><td>생성될 주문의 예상 ID</td></tr>
+<tr><td><code>estimation.dstChainTokenOut.amount</code></td><td>목적지에서 받을 예상 수량</td></tr>
+</table>
+
+<h2>3. deExplorer로 트랜잭션 추적</h2>
+
+<h3>주문 상태 확인</h3>
+<div class="step-card"><h4><span class="num">1</span>Orders 페이지 접속</h4><p style="font-size:14px;color:var(--text-m)"><code>app.debridge.com/orders</code>에서 최근 주문 목록을 확인한다. 자신의 주문은 지갑 연결 후 필터링 가능.</p></div>
+<div class="step-card"><h4><span class="num">2</span>주문 상세 확인</h4><p style="font-size:14px;color:var(--text-m)">주문 클릭 시 상태 확인: <strong>Created → Fulfilled → ClaimUnlocked</strong>. 각 단계의 트랜잭션 해시가 표시된다.</p></div>
+<div class="step-card"><h4><span class="num">3</span>Messages 페이지</h4><p style="font-size:14px;color:var(--text-m)"><code>app.debridge.com/messages</code>에서 DMP 메시지를 추적한다. Submission ID, validator 서명 수, claim 상태를 확인 가능.</p></div>
+
+<h3>Validator 서명 진행 관찰</h3>
+<div class="card card-accent">
+<p style="margin:0">Messages 페이지에서 특정 Submission을 클릭하면 <strong>어떤 validator가 서명했는지, 몇 명이 서명했는지</strong> (예: 8/11) 실시간으로 확인할 수 있다. 8개 이상 모이면 claim이 가능해진다.</p>
+</div>
+
+<h2>4. 메인넷 관찰 실습 (MVE-1)</h2>
+<p>실제 메인넷에서 일어난 거래를 "구경"하면서 검증자 서명이 어떻게 생겼는지 직접 확인하는 실습이다.</p>
+
+<div class="step-card"><h4><span class="num">1</span>최근 완료된 메시지 찾기</h4><p style="font-size:14px;color:var(--text-m)"><code>app.debridge.com/messages</code>에서 상태가 "Executed"인 메시지를 하나 선택한다. Submission ID를 복사한다.</p></div>
+
+<div class="step-card"><h4><span class="num">2</span>SDK로 서명 데이터 조회</h4>
+<div class="code-block" style="margin-top:8px"><span class="kw">import</span> { getSubmissionConfirmations } <span class="kw">from</span>
+  <span class="st">'@debridge-finance/debridge-validator-signatures-sdk'</span>;
+
+<span class="kw">const</span> sigs = <span class="kw">await</span> <span class="fn">getSubmissionConfirmations</span>(
+  <span class="st">'0x...'</span>  <span class="cm">// 복사한 Submission ID</span>
+);
+
+console.<span class="fn">log</span>(<span class="st">`서명 수: ${sigs.length}/11`</span>);
+sigs.<span class="fn">forEach</span>(s => {
+  console.<span class="fn">log</span>(<span class="st">`  Validator: ${s.validator}`</span>);
+  console.<span class="fn">log</span>(<span class="st">`  Arweave TX: ${s.arweaveTxId}`</span>);
+});</div>
+</div>
+
+<div class="step-card"><h4><span class="num">3</span>Claim 트랜잭션 디코딩</h4><p style="font-size:14px;color:var(--text-m)">deExplorer에서 claim 트랜잭션의 해시를 찾고, Etherscan에서 "Input Data"를 "Decode"하면 <code>claim()</code> 함수의 파라미터 — debridgeId, amount, chainIdFrom, receiver, nonce, signatures — 를 직접 확인할 수 있다.</p></div>
+
+<div class="step-card"><h4><span class="num">4</span>검증 결과 기록</h4><p style="font-size:14px;color:var(--text-m)">관찰한 내용을 기록한다: 어떤 validator들이 서명했는지, 서명이 모이는 데 얼마나 걸렸는지, claim은 누가 실행했는지. 이것이 Phase 3 산출물의 일부가 된다.</p></div>
+
+<h2>참고 GitHub 저장소</h2>
+<table class="cmp-table">
+<tr><th>Repo</th><th>용도</th><th>최근 업데이트</th></tr>
+<tr><td><code>debridge-cross-chain-dapp-example</code></td><td>로컬 dApp 실습</td><td>—</td></tr>
+<tr><td><code>api-integrator-example</code></td><td>DLN API 연동 (최신)</td><td>2026-03-26</td></tr>
+<tr><td><code>dln-taker</code></td><td>Solver 참조 구현 (archived)</td><td>2024-08 (archived)</td></tr>
+<tr><td><code>desdk</code></td><td>메시지 send/track/claim SDK</td><td>2025-06</td></tr>
+<tr><td><code>debridge-validator-signatures-sdk</code></td><td>Arweave 서명 조회</td><td>—</td></tr>
+<tr><td><code>hardhat-debridge</code></td><td>Hardhat 테스트 플러그인</td><td>2024-11</td></tr>
+</table>
+</div>
+
+</main>
+
+<script>
+// ===== NAVIGATION =====
+const tabs=document.querySelectorAll('.tab-btn');
+const pages=document.querySelectorAll('.page');
+function switchTab(id){
+  tabs.forEach(t=>{t.classList.toggle('active',t.dataset.tab===id);t.setAttribute('aria-selected',t.dataset.tab===id)});
+  pages.forEach(p=>p.classList.toggle('active',p.id===id));
+  history.replaceState(null,null,'#'+id);
+}
+tabs.forEach(t=>t.addEventListener('click',()=>switchTab(t.dataset.tab)));
+document.addEventListener('keydown',e=>{
+  if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  const cur=[...tabs].findIndex(t=>t.classList.contains('active'));
+  const next=e.key==='ArrowRight'?Math.min(cur+1,tabs.length-1):Math.max(cur-1,0);
+  switchTab(tabs[next].dataset.tab);tabs[next].focus();
+});
+if(location.hash)switchTab(location.hash.slice(1));
+
+// ===== FLOW ANIMATION ENGINE =====
+class FlowAnimation{
+  constructor(containerId,config){
+    this.container=document.getElementById(containerId);
+    if(!this.container)return;
+    this.nodes=config.nodes;
+    this.edges=config.edges;
+    this.steps=config.steps;
+    this.current=0;
+    this.playing=false;
+    this.timer=null;
+    this.render();
+    this.showStep(0);
+  }
+  render(){
+    const svgWrap=this.container.querySelector('.flow-svg-wrap');
+    const ctrlWrap=this.container.querySelector('.flow-controls');
+    // SVG
+    const W=700,H=280;
+    let svg=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+    svg+=`<defs><marker id="ah-${this.container.id}" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" class="edge-arrow"/></marker></defs>`;
+    // edges
+    this.edges.forEach((e,i)=>{
+      const f=this.nodes[e.from],t=this.nodes[e.to];
+      const x1=f.x+f.w/2,y1=f.y+f.h,x2=t.x+t.w/2,y2=t.y;
+      const fromBottom=f.y+f.h,toTop=t.y;
+      if(Math.abs(f.y-t.y)<10){
+        const lx1=f.x+f.w,ly=f.y+f.h/2,lx2=t.x;
+        svg+=`<line class="edge-line" data-edge="${i}" x1="${lx1}" y1="${ly}" x2="${lx2}" y2="${ly}" marker-end="url(#ah-${this.container.id})"/>`;
+        svg+=`<circle class="packet" data-edge="${i}" cx="${lx1}" cy="${ly}" r="5"/>`;
+      }else{
+        const mx=(x1+x2)/2,my=(y1+y2)/2;
+        svg+=`<path class="edge-line" data-edge="${i}" d="M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}" fill="none" marker-end="url(#ah-${this.container.id})"/>`;
+        svg+=`<circle class="packet" data-edge="${i}" cx="${x1}" cy="${y1}" r="5"/>`;
+      }
+    });
+    // nodes
+    this.nodes.forEach((n,i)=>{
+      const col=n.color||'var(--border)';
+      svg+=`<rect class="node-rect" data-node="${i}" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" fill="white" stroke="${col}"/>`;
+      svg+=`<text class="node-label" data-node="${i}" x="${n.x+n.w/2}" y="${n.y+n.h/2+4}">${n.label}</text>`;
+    });
+    svg+=`</svg>`;
+    svgWrap.innerHTML=svg;
+    // controls
+    let dots=this.steps.map((_,i)=>`<div class="step-dot${i===0?' active':''}" data-step="${i}"></div>`).join('');
+    ctrlWrap.innerHTML=`
+      <button class="ctrl-btn" data-act="prev" aria-label="이전">◀</button>
+      <button class="ctrl-btn play" data-act="play" aria-label="재생">▶</button>
+      <button class="ctrl-btn" data-act="next" aria-label="다음">▶</button>
+      <div class="step-dots">${dots}</div>
+      <span class="step-count">1/${this.steps.length}</span>`;
+    ctrlWrap.addEventListener('click',e=>{
+      const btn=e.target.closest('[data-act]');
+      const dot=e.target.closest('.step-dot');
+      if(btn){
+        if(btn.dataset.act==='prev')this.prev();
+        else if(btn.dataset.act==='next')this.next();
+        else if(btn.dataset.act==='play')this.togglePlay();
+      }
+      if(dot)this.goTo(+dot.dataset.step);
+    });
+  }
+  showStep(idx){
+    this.current=idx;
+    const step=this.steps[idx];
+    const svg=this.container.querySelector('svg');
+    // reset all
+    svg.querySelectorAll('.node-rect').forEach(r=>{r.classList.remove('active');r.classList.add('dim');r.style.transform=''});
+    svg.querySelectorAll('.node-label').forEach(l=>l.classList.add('dim'));
+    svg.querySelectorAll('.edge-line').forEach(l=>{l.classList.remove('active');l.classList.add('dim')});
+    svg.querySelectorAll('.edge-arrow').forEach(a=>{a.classList.remove('active');a.classList.add('dim')});
+    svg.querySelectorAll('.packet').forEach(p=>{p.classList.remove('moving');p.style.opacity='0'});
+    // activate
+    (step.activeNodes||[]).forEach(ni=>{
+      const r=svg.querySelector(`.node-rect[data-node="${ni}"]`);
+      const l=svg.querySelector(`.node-label[data-node="${ni}"]`);
+      if(r){r.classList.remove('dim');r.classList.add('active')}
+      if(l)l.classList.remove('dim');
+    });
+    (step.activeEdges||[]).forEach(ei=>{
+      const line=svg.querySelector(`.edge-line[data-edge="${ei}"]`);
+      const pkt=svg.querySelector(`.packet[data-edge="${ei}"]`);
+      if(line){line.classList.remove('dim');line.classList.add('active')}
+      if(pkt){pkt.classList.add('moving');this.animatePacket(pkt,line)}
+    });
+    // desc
+    const desc=this.container.querySelector('.flow-desc');
+    desc.innerHTML=`<span class="step-label">Step ${idx+1}</span><h4>${step.title}</h4><p>${step.desc}</p>`;
+    // dots & count
+    this.container.querySelectorAll('.step-dot').forEach((d,i)=>d.classList.toggle('active',i===idx));
+    const cnt=this.container.querySelector('.step-count');
+    if(cnt)cnt.textContent=`${idx+1}/${this.steps.length}`;
+  }
+  animatePacket(pkt,line){
+    if(!line)return;
+    const isLine=line.tagName==='line';
+    if(isLine){
+      const x1=+line.getAttribute('x1'),y1=+line.getAttribute('y1');
+      const x2=+line.getAttribute('x2'),y2=+line.getAttribute('y2');
+      let start=null;const dur=800;
+      const step=ts=>{
+        if(!start)start=ts;
+        const p=Math.min((ts-start)/dur,1);
+        pkt.setAttribute('cx',x1+(x2-x1)*p);
+        pkt.setAttribute('cy',y1+(y2-y1)*p);
+        if(p<1)requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }else{
+      const len=line.getTotalLength();
+      let start=null;const dur=800;
+      const step=ts=>{
+        if(!start)start=ts;
+        const p=Math.min((ts-start)/dur,1);
+        const pt=line.getPointAtLength(len*p);
+        pkt.setAttribute('cx',pt.x);
+        pkt.setAttribute('cy',pt.y);
+        if(p<1)requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+  }
+  next(){this.showStep(Math.min(this.current+1,this.steps.length-1))}
+  prev(){this.showStep(Math.max(this.current-1,0))}
+  goTo(i){this.showStep(i)}
+  togglePlay(){
+    this.playing=!this.playing;
+    const btn=this.container.querySelector('[data-act="play"]');
+    btn.textContent=this.playing?'⏸':'▶';
+    if(this.playing)this.autoPlay();else clearTimeout(this.timer);
+  }
+  autoPlay(){
+    if(!this.playing)return;
+    this.timer=setTimeout(()=>{
+      if(this.current<this.steps.length-1){this.next();this.autoPlay()}
+      else{this.playing=false;const b=this.container.querySelector('[data-act="play"]');if(b)b.textContent='▶'}
+    },2000);
+  }
+}
+
+// ===== FLOW DEFINITIONS =====
+// Helper
+const N=(label,x,y,w,h,color)=>({label,x,y,w,h,color});
+const E=(from,to)=>({from,to});
+
+// --- Phase 1: Lock & Mint ---
+new FlowAnimation('flow-lockMint',{
+  nodes:[
+    N('User',20,30,80,40,'var(--node-user)'),
+    N('Source\nEscrow',150,30,90,40,'var(--node-contract)'),
+    N('Validator',300,30,90,40,'var(--node-validator)'),
+    N('Dest\nBridge',450,30,90,40,'var(--node-contract)'),
+    N('Wrapped\nToken',590,30,90,40,'var(--node-offchain)'),
+    N('User',20,170,80,40,'var(--node-user)'),
+  ],
+  edges:[E(0,1),E(1,2),E(2,3),E(3,4),E(4,5)],
+  steps:[
+    {title:'Deposit',desc:'사용자가 Source BridgeEscrow에 토큰을 예치한다. 이때 목적지 체인과 수령자 주소를 지정한다.',activeNodes:[0,1],activeEdges:[0]},
+    {title:'Lock & Event',desc:'자금이 escrow 컨트랙트에 잠기고 DepositLocked 이벤트가 발생한다. 이 이벤트가 cross-chain 메시지의 시작점.',activeNodes:[1],activeEdges:[]},
+    {title:'Observe & Verify',desc:'Validator/Relayer가 이벤트를 감지하고, finality(되돌릴 수 없는 시점)를 기다린 후 검증한다.',activeNodes:[1,2],activeEdges:[1]},
+    {title:'Proof Relay',desc:'검증된 proof를 목적지 체인의 Bridge 컨트랙트로 전달한다.',activeNodes:[2,3],activeEdges:[2]},
+    {title:'Mint Wrapped',desc:'목적지 Bridge가 proof를 검증하고, replay 체크 후 wrapped 토큰을 발행한다.',activeNodes:[3,4],activeEdges:[3]},
+    {title:'Receive',desc:'사용자가 wrapped 자산을 수령한다. 원본은 소스에 잠긴 채로 유지된다. 역방향은 burn → unlock.',activeNodes:[4,5],activeEdges:[4]},
+  ]
+});
+
+// --- Phase 1: Burn & Mint ---
+new FlowAnimation('flow-burnMint',{
+  nodes:[
+    N('User',20,30,80,40,'var(--node-user)'),
+    N('Source\nToken',150,30,90,40,'var(--node-contract)'),
+    N('Attestor',300,30,90,40,'var(--node-validator)'),
+    N('Relayer',450,30,80,40,'var(--node-offchain)'),
+    N('Dest\nMinter',570,30,90,40,'var(--node-contract)'),
+  ],
+  edges:[E(0,1),E(1,2),E(2,3),E(3,4)],
+  steps:[
+    {title:'Burn',desc:'사용자가 소스 체인에서 토큰을 소각(burn)한다. 총 공급량이 감소한다.',activeNodes:[0,1],activeEdges:[0]},
+    {title:'Burn Event',desc:'소각 이벤트와 nonce가 생성된다. Attestation 서비스가 이를 관찰한다.',activeNodes:[1,2],activeEdges:[1]},
+    {title:'Attestation',desc:'발행사/Attestor가 burn 사실을 인증하고 서명한다. CCTP의 경우 Circle이 이 역할.',activeNodes:[2],activeEdges:[]},
+    {title:'Relay',desc:'서명된 attestation이 목적지 체인으로 전달된다.',activeNodes:[2,3],activeEdges:[2]},
+    {title:'Mint Native',desc:'목적지에서 attestation 검증 후 동일한 native 토큰을 재발행한다. 전역 공급량이 보존된다.',activeNodes:[3,4],activeEdges:[3]},
+  ]
+});
+
+// --- Phase 1: Intent-based (deBridge DLN) ---
+new FlowAnimation('flow-intent',{
+  nodes:[
+    N('Maker',10,20,80,40,'var(--node-user)'),
+    N('DlnSource',120,20,90,40,'var(--node-contract)'),
+    N('Solver',260,20,80,40,'var(--node-offchain)'),
+    N('DlnDest',380,20,90,40,'var(--node-contract)'),
+    N('Validators',260,120,90,40,'var(--node-validator)'),
+    N('Keeper',420,120,80,40,'var(--node-offchain)'),
+    N('DlnSource',560,120,90,40,'var(--node-contract)'),
+  ],
+  edges:[E(0,1),E(1,2),E(2,3),E(3,4),E(4,5),E(5,6)],
+  steps:[
+    {title:'createOrder',desc:'Maker가 "100 USDC를 ETH→Arbitrum으로 보내줘" 주문을 생성한다. 자금이 DlnSource에 잠긴다.',activeNodes:[0,1],activeEdges:[0]},
+    {title:'Order 공개',desc:'CreatedOrder 이벤트가 발생하고, Solver들이 WebSocket으로 실시간 감지한다.',activeNodes:[1,2],activeEdges:[1]},
+    {title:'fulfillOrder',desc:'Solver가 자기 유동성으로 목적지에서 Maker에게 자산을 전달한다. Maker 입장에서는 여기서 끝!',activeNodes:[2,3],activeEdges:[2]},
+    {title:'DMP 메시지',desc:'DlnDestination이 DeBridgeGate를 통해 "체결 완료" 크로스체인 메시지를 생성한다.',activeNodes:[3,4],activeEdges:[3]},
+    {title:'Validator 서명',desc:'11명의 Validator가 finality 확인 후 Submission ID에 서명하고 Arweave에 저장한다.',activeNodes:[4],activeEdges:[]},
+    {title:'서명 수집',desc:'Keeper(또는 Solver 본인)가 Arweave에서 8개 이상 서명을 모아 claim()을 호출한다.',activeNodes:[4,5],activeEdges:[4]},
+    {title:'claimUnlock',desc:'DeBridgeGate가 8/11 서명을 검증하고, DlnSource에 잠긴 자금을 Solver에게 해제한다.',activeNodes:[5,6],activeEdges:[5]},
+  ]
+});
+
+// --- Phase 1: EVV ---
+new FlowAnimation('flow-evv',{
+  nodes:[
+    N('Source\nContract',20,30,100,40,'var(--node-contract)'),
+    N('Validators',180,30,100,40,'var(--node-validator)'),
+    N('Relayer\n/Keeper',340,30,100,40,'var(--node-offchain)'),
+    N('Dest\nContract',500,30,100,40,'var(--node-contract)'),
+    N('Execute',500,140,100,40,'var(--success)'),
+  ],
+  edges:[E(0,1),E(1,2),E(2,3),E(3,4)],
+  steps:[
+    {title:'Event 발생',desc:'사용자가 소스 체인에서 lock/burn/send 액션을 실행하면 이벤트가 발생한다.',activeNodes:[0],activeEdges:[]},
+    {title:'Validator 관찰',desc:'외부 validator들이 이벤트를 독립적으로 관찰하고, finality(chain reorg 가능성 소멸)를 기다린다.',activeNodes:[0,1],activeEdges:[0]},
+    {title:'Threshold 서명',desc:'각 validator가 동일한 message hash에 서명한다. 정족수(예: 8/11) 이상이 모여야 유효하다.',activeNodes:[1],activeEdges:[]},
+    {title:'서명 전달',desc:'Relayer/Keeper가 수집된 서명 세트를 목적지 컨트랙트에 제출한다.',activeNodes:[1,2],activeEdges:[1]},
+    {title:'검증 & 실행',desc:'Destination contract가 validator set membership, threshold, replay 여부를 검사하고 통과 시 실행한다.',activeNodes:[2,3,4],activeEdges:[2,3]},
+  ]
+});
+
+// --- Phase 2: Across ---
+new FlowAnimation('flow-across',{
+  nodes:[
+    N('User',20,20,70,36,'var(--node-user)'),
+    N('Spoke\nPool',120,20,80,36,'var(--node-contract)'),
+    N('Relayer',240,20,80,36,'var(--node-offchain)'),
+    N('Dest\nSpoke',120,100,80,36,'var(--node-contract)'),
+    N('Data\nworker',240,100,80,36,'var(--node-validator)'),
+    N('HubPool',360,100,80,36,'var(--node-contract)'),
+  ],
+  edges:[E(0,1),E(1,2),E(2,3),E(3,4),E(4,5)],
+  steps:[
+    {title:'depositV3',desc:'사용자가 SpokePool에 자산을 escrow하고 intent를 게시한다.',activeNodes:[0,1],activeEdges:[0]},
+    {title:'Relayer 감지',desc:'Relayer가 deposit 이벤트를 감지하고 수익성을 판단한다.',activeNodes:[1,2],activeEdges:[1]},
+    {title:'fillV3Relay',desc:'Relayer가 자기 자본으로 목적지 SpokePool에서 사용자에게 먼저 지급한다.',activeNodes:[2,3],activeEdges:[2]},
+    {title:'Bundle 제안',desc:'Dataworker가 fill들을 모아 repayment bundle을 HubPool에 제안한다.',activeNodes:[3,4],activeEdges:[3]},
+    {title:'Challenge Period',desc:'낙관적 검증: challenge period 동안 이의가 없으면 bundle이 확정된다.',activeNodes:[4,5],activeEdges:[4]},
+    {title:'Relayer 상환',desc:'HubPool에서 Relayer에게 원금+수수료를 상환한다.',activeNodes:[5],activeEdges:[]},
+  ]
+});
+
+// --- Phase 2: deBridge DLN (Compare) ---
+new FlowAnimation('flow-dlnCompare',{
+  nodes:[
+    N('Maker',20,20,70,36,'var(--node-user)'),
+    N('Dln\nSource',120,20,80,36,'var(--node-contract)'),
+    N('Solver',240,20,80,36,'var(--node-offchain)'),
+    N('DlnDest',120,100,80,36,'var(--node-contract)'),
+    N('Vali\ndators',240,100,80,36,'var(--node-validator)'),
+    N('Dln\nSource',360,100,80,36,'var(--node-contract)'),
+  ],
+  edges:[E(0,1),E(1,2),E(2,3),E(3,4),E(4,5)],
+  steps:[
+    {title:'createOrder',desc:'Maker가 DlnSource에 주문을 만들고 자금을 잠근다.',activeNodes:[0,1],activeEdges:[0]},
+    {title:'Solver 감지',desc:'Solver가 off-chain에서 주문을 감지하고 수익성을 계산한다.',activeNodes:[1,2],activeEdges:[1]},
+    {title:'fulfillOrder',desc:'Solver가 자기 유동성으로 DlnDestination에서 Maker에게 전달한다.',activeNodes:[2,3],activeEdges:[2]},
+    {title:'DMP 메시지',desc:'DlnDestination이 DeBridgeGate를 통해 체결 증명 메시지를 생성한다.',activeNodes:[3,4],activeEdges:[3]},
+    {title:'Validator 서명',desc:'11명 중 8명이 Submission ID에 서명. Arweave에 저장.',activeNodes:[4],activeEdges:[]},
+    {title:'claimUnlock',desc:'서명 검증 후 DlnSource에서 Solver에게 자금 해제. Deterministic 검증.',activeNodes:[4,5],activeEdges:[4]},
+  ]
+});
+
+// --- Phase 3: DLN Full 7-step ---
+new FlowAnimation('flow-dlnFull',{
+  nodes:[
+    N('Maker',10,10,80,44,'var(--node-user)'),
+    N('DlnSource',130,10,100,44,'var(--node-contract)'),
+    N('Solver',280,10,80,44,'var(--node-offchain)'),
+    N('DlnDest',400,10,100,44,'var(--node-contract)'),
+    N('DeBridge\nGate',130,120,100,44,'var(--node-contract)'),
+    N('11\nValidators',280,120,100,44,'var(--node-validator)'),
+    N('Keeper',420,120,80,44,'var(--node-offchain)'),
+    N('DlnSource\n(unlock)',540,120,100,44,'var(--node-contract)'),
+  ],
+  edges:[E(0,1),E(1,2),E(2,3),E(3,4),E(4,5),E(5,6),E(6,7)],
+  steps:[
+    {title:'1. createOrder',desc:'Maker가 주문서를 작성한다. "100 USDC를 Ethereum에서 Arbitrum으로 보내줘." 자금이 DlnSource에 잠긴다.\n\n코드: DlnSource.sol → createOrder()',activeNodes:[0,1],activeEdges:[0]},
+    {title:'2. CreatedOrder 이벤트',desc:'블록체인에 CreatedOrder 이벤트가 emit된다. Solver들이 WebSocket으로 실시간 감지한다.\n\nWebSocket = 카톡 알림처럼 새 주문이 올 때마다 바로 받는 것.',activeNodes:[1,2],activeEdges:[1]},
+    {title:'3. fulfillOrder',desc:'Solver가 자기 주머니에서 Arbitrum의 100 USDC를 꺼내 Maker에게 전달한다. Maker 입장에서는 여기서 끝!\n\n코드: DlnDestination.sol → fulfillOrder()',activeNodes:[2,3],activeEdges:[2]},
+    {title:'4. 크로스체인 메시지',desc:'DlnDestination이 DeBridgeGate를 통해 "Solver가 진짜 전달 완료했음" 메시지를 만든다. 고유 Submission ID가 붙는다.\n\nSubmission ID = 택배 송장번호',activeNodes:[3,4],activeEdges:[3]},
+    {title:'5. Validator 서명',desc:'11명의 Validator가 각자 debridge-node를 돌리며 Submission ID가 진짜인지 확인한다. finality 확인 후 서명하고 Arweave에 저장.\n\nArweave = 영구 저장소',activeNodes:[4,5],activeEdges:[4]},
+    {title:'6. 서명 수집',desc:'Keeper(또는 Solver 본인)가 Arweave에서 서명을 8개 이상 모은다. DeBridgeGate.claim()을 호출한다.\n\n"공증인 8명의 서명 있으니 돈 풀어줘!"',activeNodes:[5,6],activeEdges:[5]},
+    {title:'7. claimUnlock',desc:'DeBridgeGate가 서명을 검증한다(진짜 8/11명이 서명했는지). 통과하면 DlnSource에 잠겨있던 100 USDC가 Solver에게 풀린다.\n\n코드: SignatureVerifier.sol',activeNodes:[6,7],activeEdges:[6]},
+  ]
+});
+
+// --- Phase 3: DMP Claim Sub-flow ---
+new FlowAnimation('flow-dmpClaim',{
+  nodes:[
+    N('DlnDest',10,20,90,44,'var(--node-contract)'),
+    N('DeBridge\nGate',140,20,100,44,'var(--node-contract)'),
+    N('Submission\nID',290,20,100,44,'var(--accent)'),
+    N('Validators\n(11명)',290,120,100,44,'var(--node-validator)'),
+    N('Arweave',440,120,90,44,'var(--node-offchain)'),
+    N('Keeper',570,120,80,44,'var(--node-offchain)'),
+    N('DeBridge\nGate',440,20,100,44,'var(--node-contract)'),
+    N('Signature\nVerifier',590,20,100,44,'var(--node-validator)'),
+  ],
+  edges:[E(0,1),E(1,2),E(2,3),E(3,4),E(4,5),E(5,6),E(6,7)],
+  steps:[
+    {title:'메시지 생성',desc:'DlnDestination이 fulfillment 증명을 DeBridgeGate.send()로 전달한다.',activeNodes:[0,1],activeEdges:[0]},
+    {title:'Submission ID 발급',desc:'Submission ID = hash(srcChain, txHash, logIndex, nonce). 이 고유 ID로 메시지를 추적한다.',activeNodes:[1,2],activeEdges:[1]},
+    {title:'Validator 감지',desc:'11명의 validator가 각 체인의 full node에서 Submission 이벤트를 감지한다.',activeNodes:[2,3],activeEdges:[2]},
+    {title:'서명 & Arweave 저장',desc:'finality 대기 후 각 validator가 Submission ID에 서명한다. 서명은 Arweave(탈중앙 영구 저장소)에 publish된다.',activeNodes:[3,4],activeEdges:[3]},
+    {title:'Keeper 수집',desc:'Keeper(또는 누구나)가 Arweave에서 서명을 수집한다. 최소 8개(8/11 threshold)가 필요하다.',activeNodes:[4,5],activeEdges:[4]},
+    {title:'claim() 호출',desc:'Keeper가 수집한 서명과 원본 파라미터를 DeBridgeGate.claim()에 제출한다.',activeNodes:[5,6],activeEdges:[5]},
+    {title:'서명 검증 & 실행',desc:'SignatureVerifier가 validator set membership + 8/11 threshold + replay 체크를 수행한다. 통과 시 메시지가 실행되어 source unlock이 완료된다.',activeNodes:[6,7],activeEdges:[6]},
+  ]
+});
+</script>
+</body>
+</html>
